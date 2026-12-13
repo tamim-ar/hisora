@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and personal finance preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "currencyCode": { "type": "string", "description": "ISO currency code (e.g., USD, EUR, BDT)." },
+        "currencySymbol": { "type": "string", "description": "Currency symbol (e.g., $, €, ৳)." },
+        "themePreference": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "budgetAlertPercent": { "type": "integer", "description": "Default budget warning threshold percentage." },
+        "autoProcessRecurring": { "type": "boolean", "description": "Whether due recurring transactions auto-post." },
+        "weekStartDay": { "type": "integer", "description": "Week start day (1 = Monday, 7 = Sunday)." },
+        "seededDefaults": { "type": "boolean", "description": "Whether default categories/sources/methods were initialized." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "displayName", "email", "currencyCode", "currencySymbol", "themePreference", "budgetAlertPercent", "autoProcessRecurring", "weekStartDay", "seededDefaults", "createdAt", "updatedAt"]
+    },
+    "IncomeSource": {
+      "title": "IncomeSource",
+      "description": "User-defined or default income source.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "baseEarnings": { "type": "boolean", "description": "True if counted as Salary/Base Earnings on dashboard." },
+        "active": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "defaultItem": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "iconKey", "colorHex", "baseEarnings", "active", "archived", "defaultItem", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ExpenseCategory": {
+      "title": "ExpenseCategory",
+      "description": "User-defined or default expense category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "active": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "defaultItem": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "iconKey", "colorHex", "active", "archived", "defaultItem", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "PaymentMethod": {
+      "title": "PaymentMethod",
+      "description": "Payment method such as Cash, Bank Transfer, Mobile Banking, Card.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "methodType": { "type": "string", "enum": ["CASH", "BANK_TRANSFER", "MOBILE_BANKING", "CARD", "OTHER"] },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "active": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "defaultItem": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "methodType", "iconKey", "colorHex", "active", "archived", "defaultItem", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "TransactionRecord": {
+      "title": "TransactionRecord",
+      "description": "Individual income or expense transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "amount": { "type": "number" },
+        "dateMillis": { "type": "integer" },
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD local date key." },
+        "yearMonth": { "type": "string", "description": "YYYY-MM month key." },
+        "year": { "type": "integer" },
+        "description": { "type": "string" },
+        "paymentMethodId": { "type": "string" },
+        "paymentMethodName": { "type": "string" },
+        "sourceId": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "recurringRuleId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "dateMillis", "dateKey", "yearMonth", "year", "description", "paymentMethodId", "paymentMethodName", "createdAt", "updatedAt"]
+    },
+    "BudgetLimit": {
+      "title": "BudgetLimit",
+      "description": "Monthly overall or category-specific spending limit.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "yearMonth": { "type": "string" },
+        "kind": { "type": "string", "enum": ["OVERALL", "CATEGORY"] },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "limitAmount": { "type": "number" },
+        "alertThresholdPercent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "yearMonth", "kind", "limitAmount", "alertThresholdPercent", "createdAt", "updatedAt"]
+    },
+    "RecurringTransaction": {
+      "title": "RecurringTransaction",
+      "description": "Recurring income or expense schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "paymentMethodId": { "type": "string" },
+        "paymentMethodName": { "type": "string" },
+        "sourceId": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "frequency": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] },
+        "startDateMillis": { "type": "integer" },
+        "nextDueDateMillis": { "type": "integer" },
+        "lastProcessedDateMillis": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "description", "paymentMethodId", "paymentMethodName", "frequency", "startDateMillis", "nextDueDateMillis", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and settings document isolated by owner UID."
+    },
+    "/users/{userId}/incomeSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/IncomeSource" },
+      "description": "User income sources."
+    },
+    "/users/{userId}/expenseCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ExpenseCategory" },
+      "description": "User expense categories."
+    },
+    "/users/{userId}/paymentMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/PaymentMethod" },
+      "description": "User payment methods."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionRecord" },
+      "description": "User income and expense transactions."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetLimit" },
+      "description": "User monthly budgets and category spending limits."
+    },
+    "/users/{userId}/recurringTransactions/{ruleId}": {
+      "schema": { "$ref": "#/entities/RecurringTransaction" },
+      "description": "User recurring income and expense schedules."
+    }
+  }
+}

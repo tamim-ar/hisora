@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Hisora</string>
+    <string name="app_tagline">Editorial Personal Finance &amp; Ledger</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_transactions">Ledger</string>
+    <string name="nav_planning">Plan</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_settings">Settings</string>
+</resources>
