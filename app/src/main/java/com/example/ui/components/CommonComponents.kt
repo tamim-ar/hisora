@@ -20,29 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AttachMoney
-import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LaptopMac
-import androidx.compose.material.icons.filled.LocalGroceryStore
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -104,27 +84,27 @@ val CURATED_COLOR_HEXES = listOf(
 )
 
 fun iconForKey(iconKey: String?): ImageVector = when (iconKey) {
-    "salary" -> Icons.Default.Payments
-    "business" -> Icons.Default.BusinessCenter
-    "freelance" -> Icons.Default.LaptopMac
+    "salary" -> HisoraIcons.Payments
+    "business" -> HisoraIcons.BusinessCenter
+    "freelance" -> HisoraIcons.LaptopMac
     "rental" -> Icons.Default.Home
     "personal" -> Icons.Default.Person
     "living" -> Icons.Default.Home
-    "loans" -> Icons.AutoMirrored.Filled.ReceiptLong
-    "work" -> Icons.Default.Work
-    "family" -> Icons.Default.FamilyRestroom
-    "cash" -> Icons.Default.AttachMoney
-    "bank" -> Icons.Default.AccountBalance
-    "mobile" -> Icons.Default.PhoneAndroid
-    "card" -> Icons.Default.CreditCard
-    "food" -> Icons.Default.Restaurant
-    "grocery" -> Icons.Default.LocalGroceryStore
-    "transport" -> Icons.Default.DirectionsCar
-    "shopping" -> Icons.Default.ShoppingBag
+    "loans" -> HisoraIcons.ReceiptLongFilled
+    "work" -> HisoraIcons.Work
+    "family" -> HisoraIcons.FamilyRestroom
+    "cash" -> HisoraIcons.AttachMoney
+    "bank" -> HisoraIcons.AccountBalance
+    "mobile" -> HisoraIcons.PhoneAndroid
+    "card" -> HisoraIcons.CreditCard
+    "food" -> HisoraIcons.Restaurant
+    "grocery" -> HisoraIcons.LocalGroceryStore
+    "transport" -> HisoraIcons.DirectionsCar
+    "shopping" -> HisoraIcons.ShoppingBag
     "health" -> Icons.Default.Favorite
-    "education" -> Icons.Default.School
-    "investment" -> Icons.AutoMirrored.Filled.TrendingUp
-    else -> Icons.Default.Category
+    "education" -> HisoraIcons.School
+    "investment" -> HisoraIcons.TrendingUp
+    else -> HisoraIcons.Category
 }
 
 @Composable
@@ -196,7 +176,7 @@ fun MonthYearSelectorBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.CalendarMonth,
+                    imageVector = HisoraIcons.CalendarMonthFilled,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
@@ -404,7 +384,7 @@ fun TransactionRowCard(
 fun EmptyStateCard(
     title: String,
     subtitle: String,
-    icon: ImageVector = Icons.Default.AccountBalanceWallet,
+    icon: ImageVector = HisoraIcons.AccountBalanceWallet,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier

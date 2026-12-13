@@ -19,11 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -202,7 +201,7 @@ fun ReportsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(HisoraIcons.CompareArrows, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text("Compare:", style = MaterialTheme.typography.labelLarge)
                 FilterChip(
                     selected = comparisonOffset == -1,
@@ -309,7 +308,7 @@ fun ReportsScreen(
                                         .weight(1f)
                                         .testTag("export_${format.name.lowercase()}_button")
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(HisoraIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Save ${format.label}")
                                 }

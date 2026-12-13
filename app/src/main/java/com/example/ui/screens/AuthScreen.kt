@@ -18,10 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Sync
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -113,7 +111,7 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.primary
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AccountBalanceWallet,
+                            imageVector = HisoraIcons.AccountBalanceWallet,
                             contentDescription = "Hisora emblem",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(10.dp).size(22.dp)
@@ -160,12 +158,12 @@ fun AuthScreen(
                         subtitle = "Protected by Google Authentication and strict per-user Firestore security rules."
                     )
                     FeatureHighlightRow(
-                        icon = Icons.Default.Analytics,
+                        icon = HisoraIcons.Analytics,
                         title = "Live Spreadsheet Dashboard",
                         subtitle = "Automatic Net Savings formulas, category distribution charts, and period comparisons."
                     )
                     FeatureHighlightRow(
-                        icon = Icons.Default.Sync,
+                        icon = HisoraIcons.Sync,
                         title = "Real-Time Cloud Sync",
                         subtitle = "Instant updates across budgets, calendar, recurring schedules, and exports."
                     )

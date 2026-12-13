@@ -18,10 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -161,7 +160,7 @@ fun TransactionsScreen(
                     .height(54.dp)
                     .testTag("ledger_filter_button")
             ) {
-                Icon(Icons.Default.FilterList, contentDescription = "Filters", modifier = Modifier.size(18.dp))
+                Icon(HisoraIcons.FilterList, contentDescription = "Filters", modifier = Modifier.size(18.dp))
                 if (activeFilterCount > 0) {
                     Text(" ($activeFilterCount)")
                 }
@@ -332,7 +331,7 @@ fun TransactionsScreen(
                         onClick = { showDatePicker = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(HisoraIcons.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(if (filter.dateKey != null) " Date: ${filter.dateKey}" else " Pick Exact Date")
                     }
 

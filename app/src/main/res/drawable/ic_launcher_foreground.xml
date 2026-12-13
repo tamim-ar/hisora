@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/hisora_icon_foreground_1797150848920"
+        android:drawable="@drawable/hisora_money_logo"
         android:gravity="center" />
 </layer-list>

@@ -15,9 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.DeleteOutline
+// Core Icons unused here; using HisoraIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -144,7 +142,7 @@ fun TransactionFormSheet(
                         modifier = Modifier.testTag("delete_transaction_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.DeleteOutline,
+                            imageVector = HisoraIcons.DeleteOutline,
                             contentDescription = "Delete transaction",
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -194,7 +192,7 @@ fun TransactionFormSheet(
                     .testTag("transaction_date_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(HisoraIcons.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(8.dp))
                 Text("Date: ${formatDateDisplay(dateMillis)}")
             }

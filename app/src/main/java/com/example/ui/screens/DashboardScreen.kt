@@ -18,11 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.TableChart
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -116,7 +112,7 @@ fun DashboardScreen(
                             amount = metrics.salaryBaseEarnings,
                             currencySymbol = currencySymbol,
                             accentColor = LocalHisoraColors.current.income,
-                            icon = Icons.Default.ArrowDownward,
+                            icon = HisoraIcons.ArrowDownward,
                             modifier = Modifier.weight(1f)
                         )
                         KpiMetricCard(
@@ -125,7 +121,7 @@ fun DashboardScreen(
                             amount = metrics.otherSourcesIncome,
                             currencySymbol = currencySymbol,
                             accentColor = MaterialTheme.colorScheme.secondary,
-                            icon = Icons.Default.ArrowDownward,
+                            icon = HisoraIcons.ArrowDownward,
                             modifier = Modifier.weight(1f)
                         )
                         KpiMetricCard(
@@ -134,7 +130,7 @@ fun DashboardScreen(
                             amount = metrics.totalIncome,
                             currencySymbol = currencySymbol,
                             accentColor = LocalHisoraColors.current.income,
-                            icon = Icons.Default.Savings,
+                            icon = HisoraIcons.Savings,
                             modifier = Modifier.weight(1f)
                         )
                         KpiMetricCard(
@@ -143,7 +139,7 @@ fun DashboardScreen(
                             amount = metrics.totalExpenses,
                             currencySymbol = currencySymbol,
                             accentColor = LocalHisoraColors.current.expense,
-                            icon = Icons.Default.ArrowUpward,
+                            icon = HisoraIcons.ArrowUpward,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -159,7 +155,7 @@ fun DashboardScreen(
                                 amount = metrics.salaryBaseEarnings,
                                 currencySymbol = currencySymbol,
                                 accentColor = LocalHisoraColors.current.income,
-                                icon = Icons.Default.ArrowDownward,
+                                icon = HisoraIcons.ArrowDownward,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -168,7 +164,7 @@ fun DashboardScreen(
                                 amount = metrics.otherSourcesIncome,
                                 currencySymbol = currencySymbol,
                                 accentColor = MaterialTheme.colorScheme.secondary,
-                                icon = Icons.Default.ArrowDownward,
+                                icon = HisoraIcons.ArrowDownward,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -182,7 +178,7 @@ fun DashboardScreen(
                                 amount = metrics.totalIncome,
                                 currencySymbol = currencySymbol,
                                 accentColor = LocalHisoraColors.current.income,
-                                icon = Icons.Default.Savings,
+                                icon = HisoraIcons.Savings,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -191,7 +187,7 @@ fun DashboardScreen(
                                 amount = metrics.totalExpenses,
                                 currencySymbol = currencySymbol,
                                 accentColor = LocalHisoraColors.current.expense,
-                                icon = Icons.Default.ArrowUpward,
+                                icon = HisoraIcons.ArrowUpward,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -534,7 +530,7 @@ private fun SpreadsheetFormulaCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Calculate,
+                    imageVector = HisoraIcons.Calculate,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
@@ -618,7 +614,7 @@ private fun SpreadsheetSummaryTableCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.TableChart,
+                    imageVector = HisoraIcons.TableChart,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)

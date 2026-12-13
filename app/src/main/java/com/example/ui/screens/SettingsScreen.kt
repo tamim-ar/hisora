@@ -18,16 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Tune
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,13 +52,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.URL
 import com.example.data.model.ExpenseCategory
 import com.example.data.model.IncomeSource
 import com.example.data.model.PaymentMethod
@@ -129,9 +130,25 @@ fun SettingsScreen(
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!profile?.photoUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = profile.photoUrl,
+                    val photoUrl = profile?.photoUrl
+                    var avatarBitmap by remember(photoUrl) { mutableStateOf<ImageBitmap?>(null) }
+                    LaunchedEffect(photoUrl) {
+                        avatarBitmap = if (!photoUrl.isNullOrBlank()) {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    URL(photoUrl).openStream().use { stream ->
+                                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                                    }
+                                }.getOrNull()
+                            }
+                        } else {
+                            null
+                        }
+                    }
+
+                    if (avatarBitmap != null) {
+                        Image(
+                            bitmap = avatarBitmap!!,
                             contentDescription = "Profile photo",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -178,7 +195,7 @@ fun SettingsScreen(
             ) {
                 Column {
                     SettingsNavRow(
-                        icon = Icons.Default.AccountBalance,
+                        icon = HisoraIcons.AccountBalance,
                         title = "Income Sources",
                         subtitle = "${appData.incomeSources.count { it.active && !it.archived }} active • ${appData.incomeSources.size} total",
                         onClick = { activeTaxonomy = TaxonomyKind.INCOME_SOURCES },
@@ -186,7 +203,7 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsNavRow(
-                        icon = Icons.Default.Category,
+                        icon = HisoraIcons.Category,
                         title = "Expense Categories",
                         subtitle = "${appData.expenseCategories.count { it.active && !it.archived }} active • ${appData.expenseCategories.size} total",
                         onClick = { activeTaxonomy = TaxonomyKind.EXPENSE_CATEGORIES },
@@ -194,7 +211,7 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsNavRow(
-                        icon = Icons.Default.CreditCard,
+                        icon = HisoraIcons.CreditCard,
                         title = "Payment Methods",
                         subtitle = "${appData.paymentMethods.count { it.active && !it.archived }} active • ${appData.paymentMethods.size} total",
                         onClick = { activeTaxonomy = TaxonomyKind.PAYMENT_METHODS },
@@ -217,7 +234,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     SettingsNavRow(
-                        icon = Icons.Default.CurrencyExchange,
+                        icon = HisoraIcons.CurrencyExchange,
                         title = "Currency",
                         subtitle = "$currencyCode ($currencySymbol)",
                         onClick = { showCurrencyDialog = true },
@@ -232,7 +249,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Icon(HisoraIcons.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Text("Appearance", style = MaterialTheme.typography.titleSmall)
                         }
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -260,7 +277,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Icon(HisoraIcons.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                             Text("Calendar Week Start", style = MaterialTheme.typography.titleSmall)
                         }
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -326,7 +343,7 @@ fun SettingsScreen(
                     .height(50.dp)
                     .testTag("sign_out_button")
             ) {
-                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(HisoraIcons.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Sign Out")
             }

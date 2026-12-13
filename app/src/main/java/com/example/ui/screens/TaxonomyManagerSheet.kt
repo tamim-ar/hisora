@@ -23,11 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Unarchive
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -414,7 +411,7 @@ fun TaxonomyManagerSheet(
                             }
                             pendingDeleteId = null
                         }) {
-                            Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(HisoraIcons.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Archive")
                         }
@@ -441,7 +438,7 @@ fun TaxonomyManagerSheet(
                                 pendingDeleteId = null
                             }
                         ) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(HisoraIcons.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Reassign & Delete")
                         }
@@ -504,13 +501,13 @@ private fun TaxonomyItemRow(
             }
             IconButton(onClick = onToggleArchive) {
                 Icon(
-                    imageVector = if (archived) Icons.Default.Unarchive else Icons.Default.Archive,
+                    imageVector = if (archived) HisoraIcons.Unarchive else HisoraIcons.Archive,
                     contentDescription = if (archived) "Unarchive" else "Archive",
                     modifier = Modifier.size(18.dp)
                 )
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete $name", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                Icon(HisoraIcons.DeleteOutline, contentDescription = "Delete $name", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
             }
         }
     }

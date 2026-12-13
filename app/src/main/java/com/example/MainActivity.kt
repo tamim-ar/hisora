@@ -14,18 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Settings
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -108,10 +100,10 @@ private data class NavDestinationItem(
 )
 
 private val HISORA_DESTINATIONS = listOf(
-    NavDestinationItem(ROUTE_DASHBOARD, "Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-    NavDestinationItem(ROUTE_TRANSACTIONS, "Ledger", Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
-    NavDestinationItem(ROUTE_PLANNING, "Plan", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    NavDestinationItem(ROUTE_REPORTS, "Reports", Icons.Filled.BarChart, Icons.Outlined.BarChart),
+    NavDestinationItem(ROUTE_DASHBOARD, "Dashboard", HisoraIcons.DashboardFilled, HisoraIcons.DashboardOutlined),
+    NavDestinationItem(ROUTE_TRANSACTIONS, "Ledger", HisoraIcons.ReceiptLongFilled, HisoraIcons.ReceiptLongOutlined),
+    NavDestinationItem(ROUTE_PLANNING, "Plan", HisoraIcons.CalendarMonthFilled, HisoraIcons.CalendarMonthOutlined),
+    NavDestinationItem(ROUTE_REPORTS, "Reports", HisoraIcons.BarChartFilled, HisoraIcons.BarChartOutlined),
     NavDestinationItem(ROUTE_SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 )
 
@@ -239,7 +231,7 @@ private fun AuthenticatedHisoraShell(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.AccountBalanceWallet,
+                                    imageVector = HisoraIcons.AccountBalanceWallet,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )

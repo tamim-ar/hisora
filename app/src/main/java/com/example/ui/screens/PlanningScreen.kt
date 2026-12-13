@@ -25,11 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Savings
+import com.example.ui.components.HisoraIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -347,7 +344,7 @@ private fun CalendarViewContent(
                 EmptyStateCard(
                     title = "No transactions on this date",
                     subtitle = "Tap + Income or + Expense above to record an entry for ${formatDateKeyDisplay(selectedDateKey)}.",
-                    icon = Icons.Default.CalendarMonth
+                    icon = HisoraIcons.CalendarMonthFilled
                 )
             }
         } else {
@@ -413,7 +410,7 @@ private fun BudgetsViewContent(
                 EmptyStateCard(
                     title = "No budgets set for this month",
                     subtitle = "Create an overall monthly cap or per-category spending limits to monitor your budget health.",
-                    icon = Icons.Default.Savings
+                    icon = HisoraIcons.Savings
                 )
             }
         } else {
@@ -459,7 +456,7 @@ private fun BudgetsViewContent(
                             }
                             IconButton(onClick = { onDeleteBudget(item.budget.id) }) {
                                 Icon(
-                                    Icons.Default.DeleteOutline,
+                                    HisoraIcons.DeleteOutline,
                                     contentDescription = "Delete budget",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -670,7 +667,7 @@ private fun RecurringViewContent(
                 EmptyStateCard(
                     title = "No recurring schedules",
                     subtitle = "Automate monthly salary, rent, subscriptions, or loan payments on a daily, weekly, monthly, or yearly cycle.",
-                    icon = Icons.Default.Autorenew
+                    icon = HisoraIcons.Autorenew
                 )
             }
         } else {
@@ -752,7 +749,7 @@ private fun RecurringViewContent(
                                 )
                                 IconButton(onClick = { onDeleteRecurring(rule.id) }) {
                                     Icon(
-                                        Icons.Default.DeleteOutline,
+                                        HisoraIcons.DeleteOutline,
                                         contentDescription = "Delete recurring rule",
                                         tint = MaterialTheme.colorScheme.error
                                     )
