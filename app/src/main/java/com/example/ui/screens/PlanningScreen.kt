@@ -508,7 +508,7 @@ private fun BudgetsViewContent(
         val activeCats = remember(appData.expenseCategories) {
             appData.expenseCategories.filter { !it.archived && it.active }
         }
-        var kind by remember { mutableStateOf(BudgetKind.CATEGORY) }
+        var kind by remember { mutableStateOf(if (activeCats.isEmpty()) BudgetKind.OVERALL else BudgetKind.CATEGORY) }
         var selectedCatId by remember { mutableStateOf(activeCats.firstOrNull()?.id.orEmpty()) }
         var limitText by remember { mutableStateOf("") }
         var alertText by remember {
@@ -539,13 +539,21 @@ private fun BudgetsViewContent(
 
                     if (kind == BudgetKind.CATEGORY) {
                         Text("Select Expense Category", style = MaterialTheme.typography.labelMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            activeCats.forEach { cat ->
-                                FilterChip(
-                                    selected = selectedCatId == cat.id,
-                                    onClick = { selectedCatId = cat.id },
-                                    label = { Text(cat.name) }
-                                )
+                        if (activeCats.isEmpty()) {
+                            Text(
+                                "No active expense categories available. Enable or create one in Settings, or set an Overall budget.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                activeCats.forEach { cat ->
+                                    FilterChip(
+                                        selected = selectedCatId == cat.id,
+                                        onClick = { selectedCatId = cat.id },
+                                        label = { Text(cat.name) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -763,12 +771,22 @@ private fun RecurringViewContent(
     }
 
     if (showRuleDialog) {
-        val activeSources = remember(appData.incomeSources) { appData.incomeSources.filter { !it.archived && it.active } }
-        val activeCategories = remember(appData.expenseCategories) { appData.expenseCategories.filter { !it.archived && it.active } }
-        val activeMethods = remember(appData.paymentMethods) { appData.paymentMethods.filter { !it.archived && it.active } }
+        val activeSources = remember(appData.incomeSources, editingRule) {
+            appData.incomeSources.filter { (!it.archived && it.active) || it.id == editingRule?.sourceId }
+        }
+        val activeCategories = remember(appData.expenseCategories, editingRule) {
+            appData.expenseCategories.filter { (!it.archived && it.active) || it.id == editingRule?.categoryId }
+        }
+        val activeMethods = remember(appData.paymentMethods, editingRule) {
+            appData.paymentMethods.filter { (!it.archived && it.active) || it.id == editingRule?.paymentMethodId }
+        }
 
         var type by remember { mutableStateOf(editingRule?.parsedType ?: TransactionType.EXPENSE) }
-        var amountText by remember { mutableStateOf(editingRule?.amount?.toString() ?: "") }
+        var amountText by remember {
+            mutableStateOf(
+                editingRule?.amount?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""
+            )
+        }
         var description by remember { mutableStateOf(editingRule?.description ?: "") }
         var frequency by remember { mutableStateOf(editingRule?.parsedFrequency ?: RecurrenceFrequency.MONTHLY) }
         var sourceId by remember { mutableStateOf(editingRule?.sourceId ?: activeSources.firstOrNull()?.id.orEmpty()) }

@@ -102,12 +102,23 @@ object ReportExporter {
         return sb.toString().toByteArray(Charsets.UTF_8)
     }
 
-    private fun xmlEscape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    private fun xmlEscape(value: String): String = buildString(value.length) {
+        for (ch in value) {
+            when (ch) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&apos;")
+                else -> {
+                    val code = ch.code
+                    if (code == 0x9 || code == 0xA || code == 0xD || code >= 0x20) {
+                        append(ch)
+                    }
+                }
+            }
+        }
+    }
 
     private fun colName(indexZeroBased: Int): String {
         var n = indexZeroBased + 1
@@ -169,7 +180,10 @@ object ReportExporter {
                 cells.forEachIndexed { colIdx, value ->
                     val ref = "${colName(colIdx)}$rowNum"
                     when (value) {
-                        is Number -> append("""<c r="$ref"><v>${value.toDouble()}</v></c>""")
+                        is Number -> {
+                            val d = value.toDouble().let { if (it.isFinite()) it else 0.0 }
+                            append("""<c r="$ref"><v>$d</v></c>""")
+                        }
                         else -> append("""<c r="$ref" t="inlineStr"><is><t>${xmlEscape(value.toString())}</t></is></c>""")
                     }
                 }
@@ -319,15 +333,18 @@ object ReportExporter {
         }
         y += 12f
 
+        val rightBodyPaint = Paint(bodyPaint).apply { textAlign = Paint.Align.RIGHT }
+        val rightBoldPaint = Paint(boldPaint).apply { textAlign = Paint.Align.RIGHT }
+
         fun drawTransactionsHeader() {
             canvas.drawText("Transactions (${metrics.transactions.size})", margin, y, sectionPaint)
             y += 16f
             canvas.drawText("Date", margin, y, boldPaint)
-            canvas.drawText("Type", margin + 72f, y, boldPaint)
-            canvas.drawText("Category / Source", margin + 128f, y, boldPaint)
-            canvas.drawText("Method", margin + 250f, y, boldPaint)
-            canvas.drawText("Description", margin + 340f, y, boldPaint)
-            canvas.drawText("Amount", pageWidth - margin - 65f, y, boldPaint)
+            canvas.drawText("Type", margin + 68f, y, boldPaint)
+            canvas.drawText("Category / Source", margin + 120f, y, boldPaint)
+            canvas.drawText("Method", margin + 235f, y, boldPaint)
+            canvas.drawText("Description", margin + 320f, y, boldPaint)
+            canvas.drawText("Amount", pageWidth - margin, y, rightBoldPaint)
             y += 6f
             canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
             y += 14f
@@ -349,11 +366,11 @@ object ReportExporter {
                 tx.categoryName ?: "Expense"
             }
             canvas.drawText(tx.dateKey, margin, y, bodyPaint)
-            canvas.drawText(tx.parsedType.label, margin + 72f, y, bodyPaint)
-            canvas.drawText(bucket.take(18), margin + 128f, y, bodyPaint)
-            canvas.drawText(tx.paymentMethodName.take(13), margin + 250f, y, bodyPaint)
-            canvas.drawText(tx.description.ifBlank { "-" }.take(18), margin + 340f, y, bodyPaint)
-            canvas.drawText(formatCurrency(tx.amount, currencySymbol), pageWidth - margin - 65f, y, bodyPaint)
+            canvas.drawText(tx.parsedType.label, margin + 68f, y, bodyPaint)
+            canvas.drawText(bucket.take(18), margin + 120f, y, bodyPaint)
+            canvas.drawText(tx.paymentMethodName.take(13), margin + 235f, y, bodyPaint)
+            canvas.drawText(tx.description.ifBlank { "-" }.take(18), margin + 320f, y, bodyPaint)
+            canvas.drawText(formatCurrency(tx.amount, currencySymbol), pageWidth - margin, y, rightBodyPaint)
             y += 15f
         }
 

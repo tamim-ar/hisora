@@ -181,11 +181,12 @@ class HisoraRepository(
                 snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
             } else null
 
-            val safeName = (user.displayName?.takeIf { it.isNotBlank() } ?: user.email?.substringBefore("@") ?: "Hisora User").take(80)
-            val safeEmail = (user.email ?: "").take(120)
+            val emailPrefix = user.email?.substringBefore("@")?.trim()?.takeIf { it.isNotEmpty() }
+            val safeName = (user.displayName?.trim()?.takeIf { it.isNotEmpty() } ?: emailPrefix ?: "Hisora User").take(80)
+            val safeEmail = (user.email ?: "").trim().take(120)
             val safePhoto = user.photoUrl?.toString()?.take(500)
 
-            if (existingProfile == null) {
+            if (!snapshot.exists()) {
                 val profilePayload = mapOf(
                     "userId" to uid,
                     "displayName" to safeName,
@@ -446,6 +447,15 @@ class HisoraRepository(
         }
     }
 
+    private suspend fun commitBatchOperations(operations: List<(com.google.firebase.firestore.WriteBatch) -> Unit>) {
+        if (operations.isEmpty()) return
+        for (chunk in operations.chunked(400)) {
+            val batch = db.batch()
+            chunk.forEach { op -> op(batch) }
+            batch.commit().await()
+        }
+    }
+
     suspend fun reassignAndDeleteIncomeSource(
         userId: String,
         oldSourceId: String,
@@ -454,32 +464,41 @@ class HisoraRepository(
         val path = "users/$userId/incomeSources/$oldSourceId"
         return try {
             val uid = requireUserId(userId)
+            val replacementName = replacement.name.trim().take(50)
+            require(replacement.id.isNotBlank() && replacementName.isNotEmpty()) {
+                "Select a valid replacement income source."
+            }
             require(oldSourceId != replacement.id) { "Replacement source must differ from deleted source." }
             val txDocs = transactionsCol(uid).whereEqualTo("sourceId", oldSourceId).get().await()
             val recDocs = recurringCol(uid).whereEqualTo("sourceId", oldSourceId).get().await()
-            val batch = db.batch()
-            txDocs.documents.forEach { doc ->
-                batch.update(
-                    doc.reference,
-                    mapOf(
-                        "sourceId" to replacement.id,
-                        "sourceName" to replacement.name,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
+            val ops = buildList<(com.google.firebase.firestore.WriteBatch) -> Unit> {
+                txDocs.documents.forEach { doc ->
+                    add { batch ->
+                        batch.update(
+                            doc.reference,
+                            mapOf(
+                                "sourceId" to replacement.id,
+                                "sourceName" to replacementName,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                recDocs.documents.forEach { doc ->
+                    add { batch ->
+                        batch.update(
+                            doc.reference,
+                            mapOf(
+                                "sourceId" to replacement.id,
+                                "sourceName" to replacementName,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                add { batch -> batch.delete(incomeSourcesCol(uid).document(oldSourceId)) }
             }
-            recDocs.documents.forEach { doc ->
-                batch.update(
-                    doc.reference,
-                    mapOf(
-                        "sourceId" to replacement.id,
-                        "sourceName" to replacement.name,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }
-            batch.delete(incomeSourcesCol(uid).document(oldSourceId))
-            batch.commit().await()
+            commitBatchOperations(ops)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -583,36 +602,45 @@ class HisoraRepository(
         val path = "users/$userId/expenseCategories/$oldCategoryId"
         return try {
             val uid = requireUserId(userId)
+            val replacementName = replacement.name.trim().take(50)
+            require(replacement.id.isNotBlank() && replacementName.isNotEmpty()) {
+                "Select a valid replacement expense category."
+            }
             require(oldCategoryId != replacement.id) { "Replacement category must differ from deleted category." }
             val txDocs = transactionsCol(uid).whereEqualTo("categoryId", oldCategoryId).get().await()
             val recDocs = recurringCol(uid).whereEqualTo("categoryId", oldCategoryId).get().await()
             val budgetDocs = budgetsCol(uid).whereEqualTo("categoryId", oldCategoryId).get().await()
-            val batch = db.batch()
-            txDocs.documents.forEach { doc ->
-                batch.update(
-                    doc.reference,
-                    mapOf(
-                        "categoryId" to replacement.id,
-                        "categoryName" to replacement.name,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
+            val ops = buildList<(com.google.firebase.firestore.WriteBatch) -> Unit> {
+                txDocs.documents.forEach { doc ->
+                    add { batch ->
+                        batch.update(
+                            doc.reference,
+                            mapOf(
+                                "categoryId" to replacement.id,
+                                "categoryName" to replacementName,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                recDocs.documents.forEach { doc ->
+                    add { batch ->
+                        batch.update(
+                            doc.reference,
+                            mapOf(
+                                "categoryId" to replacement.id,
+                                "categoryName" to replacementName,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                budgetDocs.documents.forEach { doc ->
+                    add { batch -> batch.delete(doc.reference) }
+                }
+                add { batch -> batch.delete(expenseCategoriesCol(uid).document(oldCategoryId)) }
             }
-            recDocs.documents.forEach { doc ->
-                batch.update(
-                    doc.reference,
-                    mapOf(
-                        "categoryId" to replacement.id,
-                        "categoryName" to replacement.name,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }
-            budgetDocs.documents.forEach { doc ->
-                batch.delete(doc.reference)
-            }
-            batch.delete(expenseCategoriesCol(uid).document(oldCategoryId))
-            batch.commit().await()
+            commitBatchOperations(ops)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -719,32 +747,41 @@ class HisoraRepository(
         val path = "users/$userId/paymentMethods/$oldMethodId"
         return try {
             val uid = requireUserId(userId)
+            val replacementName = replacement.name.trim().take(50)
+            require(replacement.id.isNotBlank() && replacementName.isNotEmpty()) {
+                "Select a valid replacement payment method."
+            }
             require(oldMethodId != replacement.id) { "Replacement payment method must differ." }
             val txDocs = transactionsCol(uid).whereEqualTo("paymentMethodId", oldMethodId).get().await()
             val recDocs = recurringCol(uid).whereEqualTo("paymentMethodId", oldMethodId).get().await()
-            val batch = db.batch()
-            txDocs.documents.forEach { doc ->
-                batch.update(
-                    doc.reference,
-                    mapOf(
-                        "paymentMethodId" to replacement.id,
-                        "paymentMethodName" to replacement.name,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
+            val ops = buildList<(com.google.firebase.firestore.WriteBatch) -> Unit> {
+                txDocs.documents.forEach { doc ->
+                    add { batch ->
+                        batch.update(
+                            doc.reference,
+                            mapOf(
+                                "paymentMethodId" to replacement.id,
+                                "paymentMethodName" to replacementName,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                recDocs.documents.forEach { doc ->
+                    add { batch ->
+                        batch.update(
+                            doc.reference,
+                            mapOf(
+                                "paymentMethodId" to replacement.id,
+                                "paymentMethodName" to replacementName,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                }
+                add { batch -> batch.delete(paymentMethodsCol(uid).document(oldMethodId)) }
             }
-            recDocs.documents.forEach { doc ->
-                batch.update(
-                    doc.reference,
-                    mapOf(
-                        "paymentMethodId" to replacement.id,
-                        "paymentMethodName" to replacement.name,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }
-            batch.delete(paymentMethodsCol(uid).document(oldMethodId))
-            batch.commit().await()
+            commitBatchOperations(ops)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -871,7 +908,8 @@ class HisoraRepository(
         val docId = if (kind == BudgetKind.OVERALL) {
             "${yearMonth}_OVERALL"
         } else {
-            val catId = category?.id ?: return Result.failure(IllegalArgumentException("Select a category."))
+            val catId = category?.id?.takeIf { it.isNotBlank() }
+                ?: return Result.failure(IllegalArgumentException("Select a category."))
             "${yearMonth}_$catId"
         }
         val path = "users/$userId/budgets/$docId"
@@ -1064,65 +1102,79 @@ class HisoraRepository(
         return try {
             val uid = requireUserId(userId)
             val cutoffMillis = endOfTodayMillis()
-            val batch = db.batch()
+            val ops = mutableListOf<(com.google.firebase.firestore.WriteBatch) -> Unit>()
             var createdCount = 0
 
             for (rule in rules) {
                 if (!rule.active || rule.id.isBlank()) continue
+                if (!rule.amount.isFinite() || rule.amount <= 0.0 || rule.amount > 1_000_000_000.0) continue
+                if (rule.paymentMethodId.isBlank()) continue
+                val ruleType = rule.parsedType
+                if (ruleType == TransactionType.INCOME && rule.sourceId.isNullOrBlank()) continue
+                if (ruleType == TransactionType.EXPENSE && rule.categoryId.isNullOrBlank()) continue
+
                 var dueMillis = rule.nextDueDateMillis
+                if (dueMillis <= 0L) continue
                 var lastPosted: Long? = rule.lastProcessedDateMillis
                 var iterations = 0
                 val freq = rule.parsedFrequency
+                val safeDesc = rule.description.trim().ifBlank { "Recurring ${ruleType.label}" }.take(200)
+                val safeMethodName = rule.paymentMethodName.trim().ifBlank { "Payment" }.take(50)
 
                 while (dueMillis <= cutoffMillis && iterations < 24) {
                     val dateKey = dateKeyFromMillis(dueMillis)
                     val txDocId = "rec_${rule.id}_${dateKey.replace("-", "")}"
                     val txRef = transactionsCol(uid).document(txDocId)
+                    val alreadyExists = txRef.get().await().exists()
 
-                    val txPayload = mutableMapOf<String, Any>(
-                        "userId" to uid,
-                        "type" to rule.type,
-                        "amount" to rule.amount,
-                        "dateMillis" to dueMillis,
-                        "dateKey" to dateKey,
-                        "yearMonth" to yearMonthFromMillis(dueMillis),
-                        "year" to yearFromMillis(dueMillis),
-                        "description" to rule.description.ifBlank { "Recurring ${rule.parsedType.label}" },
-                        "paymentMethodId" to rule.paymentMethodId,
-                        "paymentMethodName" to rule.paymentMethodName,
-                        "recurringRuleId" to rule.id,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                    if (rule.parsedType == TransactionType.INCOME && !rule.sourceId.isNullOrBlank()) {
-                        txPayload["sourceId"] = rule.sourceId
-                        txPayload["sourceName"] = rule.sourceName ?: "Income"
-                    } else if (rule.parsedType == TransactionType.EXPENSE && !rule.categoryId.isNullOrBlank()) {
-                        txPayload["categoryId"] = rule.categoryId
-                        txPayload["categoryName"] = rule.categoryName ?: "Expense"
+                    if (!alreadyExists) {
+                        val txPayload = mutableMapOf<String, Any>(
+                            "userId" to uid,
+                            "type" to ruleType.name,
+                            "amount" to rule.amount,
+                            "dateMillis" to dueMillis,
+                            "dateKey" to dateKey,
+                            "yearMonth" to yearMonthFromMillis(dueMillis),
+                            "year" to yearFromMillis(dueMillis),
+                            "description" to safeDesc,
+                            "paymentMethodId" to rule.paymentMethodId,
+                            "paymentMethodName" to safeMethodName,
+                            "recurringRuleId" to rule.id,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                        if (ruleType == TransactionType.INCOME && !rule.sourceId.isNullOrBlank()) {
+                            txPayload["sourceId"] = rule.sourceId
+                            txPayload["sourceName"] = rule.sourceName?.trim()?.takeIf { it.isNotEmpty() }?.take(50) ?: "Income"
+                        } else if (ruleType == TransactionType.EXPENSE && !rule.categoryId.isNullOrBlank()) {
+                            txPayload["categoryId"] = rule.categoryId
+                            txPayload["categoryName"] = rule.categoryName?.trim()?.takeIf { it.isNotEmpty() }?.take(50) ?: "Expense"
+                        }
+                        ops.add { batch -> batch.set(txRef, txPayload) }
+                        createdCount++
                     }
-                    batch.set(txRef, txPayload)
                     lastPosted = dueMillis
                     dueMillis = advanceRecurrenceMillis(dueMillis, freq)
-                    createdCount++
                     iterations++
                 }
 
                 if (lastPosted != null && dueMillis != rule.nextDueDateMillis) {
-                    batch.update(
-                        recurringCol(uid).document(rule.id),
-                        mapOf(
-                            "nextDueDateMillis" to dueMillis,
-                            "lastProcessedDateMillis" to lastPosted,
-                            "updatedAt" to FieldValue.serverTimestamp()
+                    val nextDue = dueMillis
+                    val postedAt = lastPosted
+                    ops.add { batch ->
+                        batch.update(
+                            recurringCol(uid).document(rule.id),
+                            mapOf(
+                                "nextDueDateMillis" to nextDue,
+                                "lastProcessedDateMillis" to postedAt,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
                         )
-                    )
+                    }
                 }
             }
 
-            if (createdCount > 0) {
-                batch.commit().await()
-            }
+            commitBatchOperations(ops)
             Result.success(createdCount)
         } catch (e: CancellationException) {
             throw e

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Settings
 import com.example.ui.components.HisoraIcons
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -28,6 +29,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,9 +37,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -120,19 +128,68 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun HisoraAppRoot(auth: FirebaseAuth = Firebase.auth) {
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
+    val rootScope = rememberCoroutineScope()
+    var isSigningOut by remember { mutableStateOf(false) }
+    var skipAutoSignIn by remember { mutableStateOf(false) }
+    var authSessionEpoch by remember { mutableIntStateOf(0) }
 
-    if (user == null) {
+    val user = currentUser
+    if (isSigningOut) {
         HisoraTheme(themePreference = ThemePreference.SYSTEM) {
-            AuthScreen(onAuthSuccess = {})
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator()
+                    Text("Signing out...", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    } else if (user == null) {
+        HisoraTheme(themePreference = ThemePreference.SYSTEM) {
+            AuthScreen(
+                allowAutoSignIn = !skipAutoSignIn,
+                onAuthSuccess = {
+                    skipAutoSignIn = false
+                }
+            )
         }
     } else {
         val uid = user.uid
-        key(uid) {
-            AuthenticatedHisoraShell(
-                currentUserId = uid,
-                currentUser = user
-            )
+        key(uid, authSessionEpoch) {
+            val sessionStore = remember(uid, authSessionEpoch) { ViewModelStore() }
+            val sessionOwner = remember(sessionStore) {
+                object : ViewModelStoreOwner {
+                    override val viewModelStore: ViewModelStore = sessionStore
+                }
+            }
+            DisposableEffect(sessionStore) {
+                onDispose {
+                    sessionStore.clear()
+                }
+            }
+            CompositionLocalProvider(LocalViewModelStoreOwner provides sessionOwner) {
+                AuthenticatedHisoraShell(
+                    currentUserId = uid,
+                    sessionEpoch = authSessionEpoch,
+                    currentUser = user,
+                    onRequestSignOut = { credentialManager ->
+                        if (!isSigningOut) {
+                            isSigningOut = true
+                            skipAutoSignIn = true
+                            sessionStore.clear()
+                            signOutUser(credentialManager, rootScope) {
+                                authSessionEpoch++
+                                isSigningOut = false
+                            }
+                        }
+                    }
+                )
+            }
         }
     }
 }
@@ -141,10 +198,12 @@ fun HisoraAppRoot(auth: FirebaseAuth = Firebase.auth) {
 @Composable
 private fun AuthenticatedHisoraShell(
     currentUserId: String,
-    currentUser: FirebaseUser
+    sessionEpoch: Int,
+    currentUser: FirebaseUser,
+    onRequestSignOut: (CredentialManager) -> Unit
 ) {
     val viewModel: HisoraViewModel = viewModel(
-        key = currentUserId,
+        key = "${currentUserId}_$sessionEpoch",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
@@ -173,7 +232,6 @@ private fun AuthenticatedHisoraShell(
     val themePref = (appDataState as? UiState.Success)?.data?.profile?.parsedTheme ?: ThemePreference.SYSTEM
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
@@ -269,7 +327,7 @@ private fun AuthenticatedHisoraShell(
                     }
                 },
                 floatingActionButton = {
-                    if (currentRoute == ROUTE_DASHBOARD || currentRoute == ROUTE_TRANSACTIONS) {
+                    if (appDataState is UiState.Success && (currentRoute == ROUTE_DASHBOARD || currentRoute == ROUTE_TRANSACTIONS)) {
                         FloatingActionButton(
                             onClick = { openAddTransaction(TransactionType.EXPENSE) },
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -334,12 +392,22 @@ private fun AuthenticatedHisoraShell(
                                             .padding(24.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        EmptyStateCard(
-                                            title = "Unable to sync data",
-                                            subtitle = state.message,
-                                            actionLabel = "Sign Out",
-                                            onAction = { signOutUser(credentialManager, scope) }
-                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            EmptyStateCard(
+                                                title = "Unable to sync data",
+                                                subtitle = state.message,
+                                                actionLabel = "Retry Sync",
+                                                onAction = { viewModel.retrySync() }
+                                            )
+                                            OutlinedButton(
+                                                onClick = { onRequestSignOut(credentialManager) }
+                                            ) {
+                                                Text("Sign Out")
+                                            }
+                                        }
                                     }
                                 }
 
@@ -428,7 +496,7 @@ private fun AuthenticatedHisoraShell(
                                                 onSetMethodStatus = viewModel::setPaymentMethodStatus,
                                                 onDeleteMethod = viewModel::deletePaymentMethod,
                                                 onReassignDeleteMethod = viewModel::reassignAndDeletePaymentMethod,
-                                                onSignOut = { signOutUser(credentialManager, scope) }
+                                                onSignOut = { onRequestSignOut(credentialManager) }
                                             )
                                         }
                                     }

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
 import java.net.URL
 import com.example.data.model.ExpenseCategory
 import com.example.data.model.IncomeSource
@@ -136,8 +137,17 @@ fun SettingsScreen(
                         avatarBitmap = if (!photoUrl.isNullOrBlank()) {
                             withContext(Dispatchers.IO) {
                                 runCatching {
-                                    URL(photoUrl).openStream().use { stream ->
-                                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                                    val conn = (URL(photoUrl).openConnection() as HttpURLConnection).apply {
+                                        connectTimeout = 5000
+                                        readTimeout = 5000
+                                        instanceFollowRedirects = true
+                                    }
+                                    try {
+                                        conn.inputStream.use { stream ->
+                                            BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                                        }
+                                    } finally {
+                                        conn.disconnect()
                                     }
                                 }.getOrNull()
                             }
@@ -444,14 +454,17 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    val threshold = (alertInput.toLongOrNull() ?: 80L).coerceIn(10L, 100L)
-                    onSaveProfilePreferences(
-                        nameInput, currencyCode, currencySymbol, themePref,
-                        threshold, autoProcess, weekStartDay
-                    )
-                    showProfileEditDialog = false
-                }) { Text("Save") }
+                Button(
+                    enabled = nameInput.trim().isNotEmpty(),
+                    onClick = {
+                        val threshold = (alertInput.toLongOrNull() ?: 80L).coerceIn(10L, 100L)
+                        onSaveProfilePreferences(
+                            nameInput, currencyCode, currencySymbol, themePref,
+                            threshold, autoProcess, weekStartDay
+                        )
+                        showProfileEditDialog = false
+                    }
+                ) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = { showProfileEditDialog = false }) { Text("Cancel") }

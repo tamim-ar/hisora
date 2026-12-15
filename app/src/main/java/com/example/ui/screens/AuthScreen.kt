@@ -54,29 +54,34 @@ import com.example.data.firebase.onGoogleSignInClicked
 
 @Composable
 fun AuthScreen(
+    allowAutoSignIn: Boolean = true,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var isCheckingAutoSignIn by remember { mutableStateOf(true) }
+    var isCheckingAutoSignIn by remember { mutableStateOf(allowAutoSignIn) }
     var isSigningIn by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            scope = scope,
-            onAuthSuccess = {
-                isCheckingAutoSignIn = false
-                onAuthSuccess()
-            },
-            onUnauthenticated = {
-                isCheckingAutoSignIn = false
-            }
-        )
+    LaunchedEffect(allowAutoSignIn) {
+        if (allowAutoSignIn) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                scope = scope,
+                onAuthSuccess = {
+                    isCheckingAutoSignIn = false
+                    onAuthSuccess()
+                },
+                onUnauthenticated = {
+                    isCheckingAutoSignIn = false
+                }
+            )
+        } else {
+            isCheckingAutoSignIn = false
+        }
     }
 
     Box(

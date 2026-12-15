@@ -25,9 +25,14 @@ import com.example.domain.TransactionFilter
 import com.example.domain.currentDateKey
 import com.example.domain.currentYearMonth
 import com.example.domain.shiftYearMonth
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,9 +42,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
@@ -87,19 +95,42 @@ class HisoraViewModel(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val events = _events.asSharedFlow()
 
+    private val _syncAttempt = MutableStateFlow(0)
     private var hasAutoProcessedRecurring = false
 
     private fun <T> Flow<T>.toUiState(fallbackError: String): Flow<UiState<T>> =
         map<T, UiState<T>> { UiState.Success(it) }
+            .retryWhen { cause, attempt ->
+                val firestoreError = generateSequence(cause) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && cause is CancellationException) throw cause
+                val activeUid = Firebase.auth.currentUser?.uid
+                if (activeUid == currentUserId &&
+                    firestoreError?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED &&
+                    attempt < 2
+                ) {
+                    runCatching { currentFirebaseUser.getIdToken(true).await() }
+                    delay(350L * (attempt + 1))
+                    runCatching { repository.ensureUserInitialized(currentFirebaseUser) }
+                    true
+                } else {
+                    false
+                }
+            }
             .catch { error ->
                 val firestoreError = generateSequence(error) { it.cause }
                     .filterIsInstance<FirebaseFirestoreException>()
                     .firstOrNull()
                 if (firestoreError == null && error is CancellationException) throw error
-                emit(UiState.Error(friendlyFirestoreMessage(firestoreError ?: error, fallbackError)))
+                if (Firebase.auth.currentUser?.uid != currentUserId) {
+                    emit(UiState.Loading)
+                } else {
+                    emit(UiState.Error(friendlyFirestoreMessage(firestoreError ?: error, fallbackError)))
+                }
             }
 
-    private val rawDataFlow: Flow<HisoraAppData> = combine(
+    private fun buildRawDataFlow(): Flow<HisoraAppData> = combine(
         repository.observeUserProfile(currentUserId),
         repository.observeIncomeSources(currentUserId),
         repository.observeExpenseCategories(currentUserId),
@@ -121,11 +152,14 @@ class HisoraViewModel(
         data.copy(recurringRules = recurring)
     }
 
-    val appDataState: StateFlow<UiState<HisoraAppData>> = rawDataFlow
-        .toUiState("Unable to load your financial data.")
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val appDataState: StateFlow<UiState<HisoraAppData>> = _syncAttempt
+        .flatMapLatest {
+            buildRawDataFlow().toUiState("Unable to load your financial data.")
+        }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
+            started = SharingStarted.WhileSubscribed(0L),
             initialValue = UiState.Loading
         )
 
@@ -141,7 +175,7 @@ class HisoraViewModel(
             expenseCategories = data.expenseCategories,
             budgets = data.budgets
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0L), null)
 
     val filteredTransactions: StateFlow<List<TransactionRecord>> = combine(
         appDataState,
@@ -149,7 +183,7 @@ class HisoraViewModel(
     ) { state, filter ->
         val data = (state as? UiState.Success)?.data ?: return@combine emptyList()
         FinanceAnalytics.filterTransactions(data.transactions, filter)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0L), emptyList())
 
     val budgetProgress: StateFlow<List<BudgetProgressItem>> = combine(
         appDataState,
@@ -157,7 +191,7 @@ class HisoraViewModel(
     ) { state, ym ->
         val data = (state as? UiState.Success)?.data ?: return@combine emptyList()
         FinanceAnalytics.computeBudgetProgress(ym, data.budgets, data.transactions)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0L), emptyList())
 
     val periodComparison: StateFlow<PeriodComparisonReport?> = combine(
         appDataState,
@@ -174,7 +208,7 @@ class HisoraViewModel(
             incomeSources = data.incomeSources,
             expenseCategories = data.expenseCategories
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0L), null)
 
     init {
         viewModelScope.launch {
@@ -201,8 +235,27 @@ class HisoraViewModel(
         }
     }
 
+    fun retrySync() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            runCatching { currentFirebaseUser.getIdToken(true).await() }
+            val initResult = repository.ensureUserInitialized(currentFirebaseUser)
+            if (initResult.isFailure) {
+                initResult.exceptionOrNull()?.let { err ->
+                    _events.tryEmit(friendlyFirestoreMessage(err, "Failed to initialize account defaults."))
+                }
+            }
+            _syncAttempt.value++
+            _isBusy.value = false
+        }
+    }
+
     fun selectYearMonth(yearMonth: String) {
         _selectedYearMonth.value = yearMonth
+        if (!_selectedDateKey.value.startsWith(yearMonth)) {
+            val today = currentDateKey()
+            _selectedDateKey.value = if (today.startsWith(yearMonth)) today else "$yearMonth-01"
+        }
         if (_transactionFilter.value.yearMonth != null) {
             _transactionFilter.value = _transactionFilter.value.copy(yearMonth = yearMonth)
         }

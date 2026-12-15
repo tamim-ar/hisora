@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -60,6 +61,7 @@ import com.example.domain.currentYearMonth
 import com.example.domain.dateKeyFromMillis
 import com.example.domain.formatCurrency
 import com.example.domain.formatYearMonthDisplay
+import com.example.domain.millisFromDateKey
 import com.example.ui.components.CurrencyAmountText
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.TransactionRowCard
@@ -324,7 +326,9 @@ fun TransactionsScreen(
             title = { Text("Filter Transactions") },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedButton(
@@ -438,7 +442,9 @@ fun TransactionsScreen(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState()
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = filter.dateKey?.let { millisFromDateKey(it) }
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
