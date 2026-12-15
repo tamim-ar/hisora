@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Settings
 import com.example.ui.components.HisoraIcons
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,10 +55,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -72,7 +75,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.firebase.HisoraRepository
 import com.example.data.firebase.authStateFlow
-import com.example.data.firebase.signOutUser
+import com.example.data.firebase.signOutUserSuspend
 import com.example.data.model.ThemePreference
 import com.example.data.model.TransactionRecord
 import com.example.data.model.TransactionType
@@ -128,10 +131,23 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun HisoraAppRoot(auth: FirebaseAuth = Firebase.auth) {
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val rootScope = rememberCoroutineScope()
+    val rootContext = LocalContext.current
+    val credentialManager = remember(rootContext) { CredentialManager.create(rootContext) }
     var isSigningOut by remember { mutableStateOf(false) }
     var skipAutoSignIn by remember { mutableStateOf(false) }
     var authSessionEpoch by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isSigningOut) {
+        if (isSigningOut) {
+            kotlinx.coroutines.yield()
+            try {
+                signOutUserSuspend(credentialManager)
+            } finally {
+                authSessionEpoch++
+                isSigningOut = false
+            }
+        }
+    }
 
     val user = currentUser
     if (isSigningOut) {
@@ -160,11 +176,25 @@ fun HisoraAppRoot(auth: FirebaseAuth = Firebase.auth) {
         }
     } else {
         val uid = user.uid
+        val parentOwner = LocalViewModelStoreOwner.current
         key(uid, authSessionEpoch) {
             val sessionStore = remember(uid, authSessionEpoch) { ViewModelStore() }
-            val sessionOwner = remember(sessionStore) {
-                object : ViewModelStoreOwner {
+            val sessionOwner = remember(sessionStore, parentOwner, rootContext) {
+                object : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
                     override val viewModelStore: ViewModelStore = sessionStore
+                    override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+                        get() = (parentOwner as? HasDefaultViewModelProviderFactory)?.defaultViewModelProviderFactory
+                            ?: (rootContext.applicationContext as? Application)?.let { app ->
+                                ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+                            }
+                            ?: ViewModelProvider.NewInstanceFactory()
+                    override val defaultViewModelCreationExtras: CreationExtras
+                        get() = (parentOwner as? HasDefaultViewModelProviderFactory)?.defaultViewModelCreationExtras
+                            ?: MutableCreationExtras().apply {
+                                (rootContext.applicationContext as? Application)?.let { app ->
+                                    set(APPLICATION_KEY, app)
+                                }
+                            }
                 }
             }
             DisposableEffect(sessionStore) {
@@ -177,15 +207,10 @@ fun HisoraAppRoot(auth: FirebaseAuth = Firebase.auth) {
                     currentUserId = uid,
                     sessionEpoch = authSessionEpoch,
                     currentUser = user,
-                    onRequestSignOut = { credentialManager ->
+                    onRequestSignOut = {
                         if (!isSigningOut) {
-                            isSigningOut = true
                             skipAutoSignIn = true
-                            sessionStore.clear()
-                            signOutUser(credentialManager, rootScope) {
-                                authSessionEpoch++
-                                isSigningOut = false
-                            }
+                            isSigningOut = true
                         }
                     }
                 )
@@ -200,16 +225,15 @@ private fun AuthenticatedHisoraShell(
     currentUserId: String,
     sessionEpoch: Int,
     currentUser: FirebaseUser,
-    onRequestSignOut: (CredentialManager) -> Unit
+    onRequestSignOut: () -> Unit
 ) {
+    val appContext = LocalContext.current.applicationContext
     val viewModel: HisoraViewModel = viewModel(
         key = "${currentUserId}_$sessionEpoch",
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY]) {
-                    "APPLICATION_KEY missing from CreationExtras"
-                }
-                val databaseId = app.getString(R.string.firestore_database_id)
+                val resContext = this[APPLICATION_KEY] ?: appContext
+                val databaseId = resContext.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
                 HisoraViewModel(HisoraRepository(db), currentUserId, currentUser)
             }
@@ -231,8 +255,6 @@ private fun AuthenticatedHisoraShell(
 
     val themePref = (appDataState as? UiState.Success)?.data?.profile?.parsedTheme ?: ThemePreference.SYSTEM
 
-    val context = LocalContext.current
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -403,7 +425,7 @@ private fun AuthenticatedHisoraShell(
                                                 onAction = { viewModel.retrySync() }
                                             )
                                             OutlinedButton(
-                                                onClick = { onRequestSignOut(credentialManager) }
+                                                onClick = onRequestSignOut
                                             ) {
                                                 Text("Sign Out")
                                             }
@@ -496,7 +518,7 @@ private fun AuthenticatedHisoraShell(
                                                 onSetMethodStatus = viewModel::setPaymentMethodStatus,
                                                 onDeleteMethod = viewModel::deletePaymentMethod,
                                                 onReassignDeleteMethod = viewModel::reassignAndDeletePaymentMethod,
-                                                onSignOut = { onRequestSignOut(credentialManager) }
+                                                onSignOut = onRequestSignOut
                                             )
                                         }
                                     }

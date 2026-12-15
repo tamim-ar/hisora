@@ -80,7 +80,12 @@ fun attemptAutoSignIn(
                 val authResult = Firebase.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
-                runCatching { authResult.user?.getIdToken(true)?.await() }
+                try {
+                    authResult.user?.getIdToken(true)?.await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
                 onAuthSuccess()
             } else {
                 onUnauthenticated()
@@ -123,7 +128,12 @@ fun onGoogleSignInClicked(
                 val authResult = Firebase.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
-                runCatching { authResult.user?.getIdToken(true)?.await() }
+                try {
+                    authResult.user?.getIdToken(true)?.await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
                 onAuthSuccess()
             } else {
                 onAuthError("Unexpected credential type returned by Google Sign-In.")
@@ -140,6 +150,18 @@ fun onGoogleSignInClicked(
     }
 }
 
+suspend fun signOutUserSuspend(credentialManager: CredentialManager) {
+    withContext(NonCancellable) {
+        try {
+            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: Exception) {
+            Log.w("Auth", "Failed to clear credential state: ${e.message}")
+        } finally {
+            Firebase.auth.signOut()
+        }
+    }
+}
+
 fun signOutUser(
     credentialManager: CredentialManager,
     scope: CoroutineScope,
@@ -147,15 +169,7 @@ fun signOutUser(
 ) {
     scope.launch {
         try {
-            withContext(NonCancellable) {
-                try {
-                    credentialManager.clearCredentialState(ClearCredentialStateRequest())
-                } catch (e: Exception) {
-                    Log.w("Auth", "Failed to clear credential state: ${e.message}")
-                } finally {
-                    Firebase.auth.signOut()
-                }
-            }
+            signOutUserSuspend(credentialManager)
         } finally {
             onSignOutComplete()
         }
